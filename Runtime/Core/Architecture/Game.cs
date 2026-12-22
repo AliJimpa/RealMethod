@@ -137,7 +137,7 @@ namespace RealMethod
             {
                 if (World == null)
                 {
-                    Debug.LogWarning("World is not set. Returning null for Player.");
+                    LogWarning("Game.Player accessed before a World was initialized. Returning null.");
                     return null;
                 }
                 return World.GetPlayer();
@@ -160,7 +160,7 @@ namespace RealMethod
                 }
                 else
                 {
-                    Debug.LogWarning("GameInstance did not called !");
+                    LogWarning("Game instance has not been initialized.");
                     return false;
                 }
             }
@@ -179,7 +179,7 @@ namespace RealMethod
                 }
                 else
                 {
-                    Debug.LogWarning("GameInstance did not called !");
+                    LogWarning("Game instance has not been initialized.");
                     return false;
                 }
             }
@@ -203,11 +203,16 @@ namespace RealMethod
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void InitializeGame()
         {
+            if (!Debug.isDebugBuild)
+            {
+                Debug.unityLogger.logEnabled = false;
+            }
+
             // Load Project Setting
             ProjectSettingAsset ProjectSettings = RM_Framework.LoadProjectSetting();
             if (ProjectSettings == null)
             {
-                Debug.LogError("ProjectSettingAsset is missing from Resources folder!");
+                LogError("ProjectSettingAsset is missing from Resources folder!");
                 Quit();
                 return;
             }
@@ -217,7 +222,7 @@ namespace RealMethod
             Type TargetClass = ProjectSettings.GetGameType();
             if (TargetClass == null)
             {
-                Debug.LogWarning("GameInstanceClass that was empty. DefaultGame Created");
+                LogWarning("Project settings did not specify a Game type. DefaultGame created.");
                 Instance = RealObject.AddComponent<DefultGame>();
             }
             else
@@ -228,7 +233,7 @@ namespace RealMethod
                 }
                 else
                 {
-                    Debug.LogWarning($"Component of type {TargetClass} is not assignable from Game. DefaultGame Created");
+                    LogWarning($"Component of type {TargetClass} is not assignable from Game. DefaultGame created.");
                     Instance = RealObject.AddComponent<DefultGame>();
                 }
             }
@@ -240,7 +245,7 @@ namespace RealMethod
             Type targetService = ProjectSettings.GetBridgeType();
             if (targetService == null)
             {
-                Debug.LogWarning($"GetGameBridgeType that was empty. DefaultGameBridge Created");
+                LogWarning($"GetGameBridgeType that was empty. DefaultGameBridge Created");
                 Bridge = new DefaultGameBridge(Instance.Notify_OnWorldInitiate);
             }
             else
@@ -254,13 +259,13 @@ namespace RealMethod
                     }
                     catch (Exception ex)
                     {
-                        Debug.LogError($"Failed to instantiate {targetService}: {ex.Message}. DefaultGameBridge Created");
+                        LogError($"Failed to instantiate {targetService}: {ex.Message}. DefaultGameBridge Created");
                         Bridge = new DefaultGameBridge(Instance.Notify_OnWorldInitiate);
                     }
                 }
                 else
                 {
-                    Debug.LogWarning($"Type {targetService} is not assignable to GameBridge. DefaultGameBridge Created");
+                    LogWarning($"Type {targetService} is not assignable to GameBridge. DefaultGameBridge Created");
                     Bridge = new DefaultGameBridge(Instance.Notify_OnWorldInitiate);
                 }
             }
@@ -355,7 +360,7 @@ namespace RealMethod
             }
             else
             {
-                Debug.LogError($"GameInstance Cast Faild for {typeof(T)} Class");
+                LogError($"GameInstance Cast Faild for {typeof(T)} Class");
                 return null;
             }
         }
@@ -373,7 +378,7 @@ namespace RealMethod
             }
             else
             {
-                Debug.LogError($"World Cast Faild for {typeof(T)} Class");
+                LogError($"World Cast Faild for {typeof(T)} Class");
                 return null;
             }
         }
@@ -483,7 +488,7 @@ namespace RealMethod
             }
             else
             {
-                Debug.LogWarning("The scene is already loaded.");
+                LogWarning("The scene is already loaded.");
                 return null;
             }
         }
@@ -523,7 +528,7 @@ namespace RealMethod
             }
             else
             {
-                Debug.LogWarning("The scene is already loaded.");
+                LogWarning("The scene is already loaded.");
                 return null;
             }
         }
@@ -541,7 +546,7 @@ namespace RealMethod
             }
             else
             {
-                Debug.LogWarning("The scene is already loaded.");
+                LogWarning("The scene is already loaded.");
             }
         }
         /// <summary>
@@ -579,7 +584,7 @@ namespace RealMethod
             }
             else
             {
-                Debug.LogWarning("The scene is already loaded.");
+                LogWarning("The scene is already loaded.");
             }
         }
         /// <summary>
@@ -605,7 +610,7 @@ namespace RealMethod
                 }
                 else
                 {
-                    Debug.LogWarning("The Persistent Scene is already loaded.");
+                    LogWarning("The Persistent Scene is already loaded.");
                     return null;
                 }
             }
@@ -616,7 +621,7 @@ namespace RealMethod
             }
             else
             {
-                Debug.LogWarning("The Persistent Scene is already loaded.");
+                LogWarning("The Persistent Scene is already loaded.");
                 return null;
             }
 #endif
@@ -694,7 +699,7 @@ namespace RealMethod
             }
             else
             {
-                Debug.LogWarning("There is not any ISaveSystem Implemntation");
+                LogWarning("There is not any ISaveSystem Implemntation");
             }
 
             if (cloude)
@@ -706,7 +711,7 @@ namespace RealMethod
                 }
                 else
                 {
-                    Debug.LogWarning("There is not any ICloudService Implemntation");
+                    LogWarning("There is not any ICloudService Implemntation");
                 }
             }
         }
@@ -723,7 +728,7 @@ namespace RealMethod
             }
             else
             {
-                Debug.LogWarning("There is not any ISaveSystem Implemntation");
+                LogWarning("There is not any ISaveSystem Implemntation");
             }
 
             if (cloude)
@@ -735,7 +740,7 @@ namespace RealMethod
                 }
                 else
                 {
-                    Debug.LogWarning("There is not any ICloudService Implemntation");
+                    LogWarning("There is not any ICloudService Implemntation");
                 }
             }
         }
@@ -826,7 +831,7 @@ namespace RealMethod
         {
             if (Instance != null)
             {
-                Debug.LogError($"This [{this}] component should not be added manually to the scene.");
+                LogError($"This [{this}] component should not be added manually to the scene.");
                 Destroy(this);
             }
         }
@@ -845,12 +850,12 @@ namespace RealMethod
 
             if (gameObject.activeSelf == false)
             {
-                Debug.LogWarning($"You can't Deactive {gameObject.name} GameObject");
+                LogWarning($"You can't Deactive {gameObject.name} GameObject");
                 gameObject.SetActive(true);
             }
             if (enabled == false)
             {
-                Debug.LogWarning($"You can't Disable {GetType().Name} Component");
+                LogWarning($"You can't Disable {GetType().Name} Component");
                 enabled = true;
             }
         }
@@ -858,12 +863,12 @@ namespace RealMethod
         {
             if (transform.position != Vector3.zero)
             {
-                Debug.LogWarning($"{gameObject.name} position should not be changed!");
+                LogWarning($"{gameObject.name} position should not be changed!");
                 transform.position = Vector3.zero;
             }
             if (transform.rotation != Quaternion.identity)
             {
-                Debug.LogWarning($"{gameObject.name} rotation should not be changed!");
+                LogWarning($"{gameObject.name} rotation should not be changed!");
                 transform.rotation = Quaternion.identity;
             }
         }
@@ -899,10 +904,10 @@ namespace RealMethod
         [HideInCallstack]
         [System.Diagnostics.Conditional("UNITY_EDITOR")]
         [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
-        public static void Log(object message)
+        public static void Log(object message, string tag = "RealMethod")
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Debug.Log(message);
+            Debug.unityLogger.Log(tag, message);
 #endif
         }
         /// <summary>
@@ -913,10 +918,10 @@ namespace RealMethod
         [HideInCallstack]
         [System.Diagnostics.Conditional("UNITY_EDITOR")]
         [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
-        public static void Log(object message, UnityEngine.Object context)
+        public static void Log(object message, UnityEngine.Object context, string tag = "RealMethod")
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Debug.Log(message, context);
+            Debug.unityLogger.Log(tag, message, context);
 #endif
         }
         /// <summary>
@@ -926,10 +931,10 @@ namespace RealMethod
         [HideInCallstack]
         [System.Diagnostics.Conditional("UNITY_EDITOR")]
         [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
-        public static void LogWarning(object message)
+        public static void LogWarning(object message, string tag = "RealMethod")
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Debug.LogWarning(message);
+            Debug.unityLogger.LogWarning(tag, message);
 #endif
         }
         /// <summary>
@@ -940,10 +945,10 @@ namespace RealMethod
         [HideInCallstack]
         [System.Diagnostics.Conditional("UNITY_EDITOR")]
         [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
-        public static void LogWarning(object message, UnityEngine.Object context)
+        public static void LogWarning(object message, UnityEngine.Object context, string tag = "RealMethod")
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Debug.LogWarning(message, context);
+            Debug.unityLogger.LogWarning(tag, message, context);
 #endif
         }
         /// <summary>
@@ -953,10 +958,10 @@ namespace RealMethod
         [HideInCallstack]
         [System.Diagnostics.Conditional("UNITY_EDITOR")]
         [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
-        public static void LogError(object message)
+        public static void LogError(object message, string tag = "RealMethod")
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Debug.LogError(message);
+            Debug.unityLogger.LogError(tag, message);
 #endif
         }
         /// <summary>
@@ -967,10 +972,10 @@ namespace RealMethod
         [HideInCallstack]
         [System.Diagnostics.Conditional("UNITY_EDITOR")]
         [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
-        public static void LogError(object message, UnityEngine.Object context)
+        public static void LogError(object message, UnityEngine.Object context, string tag = "RealMethod")
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Debug.LogError(message, context);
+            Debug.unityLogger.LogError(tag, message, context);
 #endif
         }
         /// <summary>
@@ -1118,6 +1123,8 @@ namespace RealMethod
             element.Deactive(Instance);
 #endif
         }
+
+
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>
