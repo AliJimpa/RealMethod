@@ -4,10 +4,10 @@ using UnityEngine;
 namespace RealMethod.Editor
 {
     [InitializeOnLoad]
-    public class SceneHiterarchy
+    public class SceneHierarchy
     {
         static bool Enable = false;
-        static SceneHiterarchy()
+        static SceneHierarchy()
         {
             EditorApplication.hierarchyWindowItemOnGUI += OnHierarchyItemGUI;
         }
