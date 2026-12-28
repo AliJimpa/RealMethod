@@ -1,7 +1,9 @@
+using System;
 using UnityEngine;
 
 namespace RealMethod
 {
+    [Serializable]
     public struct TransformData
     {
         public Vector3 position;

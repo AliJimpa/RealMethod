@@ -22,13 +22,12 @@ namespace RealMethod.Editor
         private static UnityEngine.Object ClickedObject => Selection.activeObject;
         private static bool IsFromScene = true;
 
-
         // ContextMenuItem
         static CachPoseWindow()
         {
             SceneHierarchyHooks.addItemsToGameObjectContextMenu += OnAddContextMenuItems;
         }
-        static void OnAddContextMenuItems(GenericMenu menu, GameObject go)
+        private static void OnAddContextMenuItems(GenericMenu menu, GameObject go)
         {
             if (go != null)
             {
@@ -54,7 +53,7 @@ namespace RealMethod.Editor
             //         () => TEST_ResetRigidbody(go));
             // }
         }
-        static void OpenWindowOnGameObject(GameObject go)
+        private static void OpenWindowOnGameObject(GameObject go)
         {
             IsFromScene = true;
             ShowWindow();
@@ -123,21 +122,21 @@ namespace RealMethod.Editor
             assetName = EditorGUILayout.TextField("Name: ", assetName);
             RenderClassList();
             folderPath = EditorGUILayout.TextField("Path: ", folderPath);
-
+            
             GUILayout.Space(20);
 
             if (GUILayout.Button("Export"))
             {
                 var asset = CreateScriptableAsset(GetSelectedClassType(), assetName);
-                if (asset is ICacheAsset provider)
+                if (asset is IPoseAsset provider)
                 {
                     if (IsFromScene)
                     {
-                        provider.CachePoseByGameObject(SelectedObject);
+                        //provider.RebuildCache(SelectedObject);
                     }
                     else
                     {
-                        provider.CachePoseByGameObject(ClickedObject);
+                        //provider.RebuildCache(ClickedObject);
                     }
 
                 }
@@ -197,20 +196,6 @@ namespace RealMethod.Editor
 
             return type;
         }
-        private T CreateScriptableAsset<T>(string folderPath, string assetName) where T : ScriptableObject
-        {
-            T asset = ScriptableObject.CreateInstance<T>();
-
-            string assetPath = AssetDatabase.GenerateUniqueAssetPath(
-                $"{folderPath}/{assetName}.asset"
-            );
-
-            AssetDatabase.CreateAsset(asset, assetPath);
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-
-            return asset;
-        }
         private void RenderClassList()
         {
             if (displayNames.Length == 0)
@@ -228,12 +213,6 @@ namespace RealMethod.Editor
                 window.Close();
             }
         }
-
-    }
-
-
-    public class PrefabContextMenu
-    {
 
     }
 }
