@@ -9,9 +9,6 @@ namespace RealMethod.Editor
         {
             new WorldAsset_UnityAsset(),
             new Table_UnityAsset(),
-            // new PCGResource_UnityAsset(),
-            // new PCGGeneration_UnityAsset(),
-            // new PCGCash_UnityAsset()
         };
 
         [InitializeOnLoadMethod]
