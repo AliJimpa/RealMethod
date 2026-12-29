@@ -1,7 +1,9 @@
+using System;
 using UnityEngine;
 
 namespace RealMethod
 {
+    [Serializable]
     public struct TransformData
     {
         public Vector3 position;
@@ -13,6 +15,12 @@ namespace RealMethod
             position = pos;
             rotation = rot;
             scale = scl;
+        }
+        public TransformData(Transform comp)
+        {
+            position = comp.position;
+            rotation = comp.rotation;
+            scale = comp.localScale;
         }
 
         public static TransformData FromTransform(Transform t)
@@ -241,7 +249,7 @@ namespace RealMethod
                 Vector3.Scale(a.scale, new Vector3(q.x, q.y, q.z))
             );
         }
-        
+
 
     }
 }

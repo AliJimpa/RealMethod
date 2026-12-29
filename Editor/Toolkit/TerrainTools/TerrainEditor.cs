@@ -1,185 +1,175 @@
+using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
-using System.Collections.Generic;
-using System.IO;
 
 namespace RealMethod.Editor
 {
     [CustomEditor(typeof(TerrainCollider), true)]
     public class TerrainEditor : UnityEditor.Editor
     {
-        private TerrainCollider BaseComponent;
-        private TreeInstance[] trees;
-        private int[] treeCountsType;
-        private ExportTreeData ExportSection;
+        private UnityEditor.Editor builtInEditor;
+        private int[] treeCounts;
+        private int totalTrees;
+        private TerrainCollider collider;
 
         private void OnEnable()
         {
-            BaseComponent = (TerrainCollider)target;
-            if (ExportSection == null)
-            {
-                ExportSection = new ExportTreeData(BaseComponent.GetComponent<Terrain>(), this);
-            }
+            collider = (TerrainCollider)target;
+        }
+
+        private void OnDisable()
+        {
+            if (builtInEditor != null) DestroyImmediate(builtInEditor);
         }
 
         public override void OnInspectorGUI()
         {
-            base.OnInspectorGUI();
+            DrawUnityInspector();
 
+            TerrainData data = collider.terrainData;
 
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("__________________ TerrainTools __________________ ");
+            EditorGUILayout.LabelField("Terrain Tools", EditorStyles.boldLabel);
+            if (data == null)
+            {
+                EditorGUILayout.HelpBox("No TerrainData assigned.", MessageType.Info);
+                return;
+            }
+
             EditorGUILayout.BeginHorizontal();
             if (GUILayout.Button("Refresh"))
             {
-                trees = BaseComponent.terrainData.treeInstances;
-                // Count by prototype index
-                treeCountsType = new int[BaseComponent.terrainData.treePrototypes.Length];
-                foreach (TreeInstance tree in trees)
-                {
-                    if (tree.prototypeIndex >= 0 && tree.prototypeIndex < treeCountsType.Length)
-                    {
-                        treeCountsType[tree.prototypeIndex]++;
-                    }
-                }
+                treeCounts = CountTrees(data);
+                totalTrees = data.treeInstanceCount;
             }
-            EditorGUILayout.LabelField($"🌲 Total:{GetTreeCount()}");
+            EditorGUILayout.LabelField($"🌲 Total: {totalTrees}");
             EditorGUILayout.EndHorizontal();
-            if (treeCountsType != null)
+
+            if (treeCounts != null)
             {
-                for (int i = 0; i < treeCountsType.Length; i++)
+                TreePrototype[] prototypes = data.treePrototypes;
+
+                // Prototypes may have changed since the last Refresh
+                for (int i = 0; i < Mathf.Min(treeCounts.Length, prototypes.Length); i++)
                 {
-                    GameObject prefab = BaseComponent.terrainData.treePrototypes[i].prefab;
-                    string name = prefab != null ? prefab.name : "Unknown";
-                    EditorGUILayout.LabelField($"🌲 - {name}: {treeCountsType[i]} instances");
+                    GameObject prefab = prototypes[i].prefab;
+                    string label = prefab != null ? prefab.name : "Unknown";
+                    EditorGUILayout.LabelField($"🌲 - {label}: {treeCounts[i]} instances");
                 }
             }
+
             EditorGUILayout.Space();
-            ExportSection.OnRender();
-
-
-
         }
 
-        private int GetTreeCount()
+        // Keeps Unity's own TerrainCollider UI instead of replacing it
+        private void DrawUnityInspector()
         {
-            return trees != null ? trees.Length : 0;
+            if (builtInEditor == null)
+            {
+                var type = TypeCache.GetTypesDerivedFrom<UnityEditor.Editor>().FirstOrDefault(t => t.FullName == "UnityEditor.TerrainColliderEditor");
+                if (type != null) builtInEditor = CreateEditor(targets, type);
+            }
+
+            if (builtInEditor != null) builtInEditor.OnInspectorGUI();
+            else DrawDefaultInspector();
+        }
+        private int[] CountTrees(TerrainData data)
+        {
+            var counts = new int[data.treePrototypes.Length];
+            foreach (TreeInstance tree in data.treeInstances)
+            {
+                if (tree.prototypeIndex >= 0 && tree.prototypeIndex < counts.Length)
+                    counts[tree.prototypeIndex]++;
+            }
+            return counts;
         }
     }
 
-
-    // If You Remove PCG Kit Just Remove ExportTreeData from this code.
-    public class ExportTreeData : Object
+    public static class TerrainToCachePose
     {
-        private EP_ScriptableObject<PCGCashAsset> CashFile;
-        private EP_String CashAddress;
-        private ProjectSettingAsset ProjectSetting;
-        private Terrain OwnerTerrain;
+        private const string MenuPath = "CONTEXT/TerrainCollider/Create Cache Pose Asset";
 
-        public ExportTreeData(Terrain owner, UnityEditor.Editor editor)
+        [MenuItem(MenuPath)]
+        private static void CreateFromMenu(MenuCommand command)
         {
-            OwnerTerrain = owner;
-            if (OwnerTerrain == null)
+            var collider = (TerrainCollider)command.context;
+            Export(collider, collider.terrainData);
+        }
+
+        [MenuItem(MenuPath, true)]
+        private static bool ValidateMenu(MenuCommand command)
+        {
+            return command.context is TerrainCollider collider && collider.terrainData != null;
+        }
+
+        public static void Export(Component comp, TerrainData data)
+        {
+            string SceneName = GetSceneAssetFolder(comp);
+            if (SceneName == null)
             {
-                Debug.LogError("ExportTreeData in Construct need Terrain");
+                Debug.LogWarning("SceneName is not valid");
                 return;
             }
 
-            ProjectSetting = Resources.Load<ProjectSettingAsset>("RealMethod/RealMethodSetting");
-            if (ProjectSetting == null)
+            //string fileName = string.Join("_", comp.gameObject.name.Split(Path.GetInvalidFileNameChars()));
+            string path = $"{SceneName}_Terrain.asset";
+
+            CachePoseAsset asset = AssetDatabase.LoadAssetAtPath<CachePoseAsset>(path);
+            if (asset == null)
             {
-                Debug.LogError("ProjectSettingAsset is missing from Resources folder!");
-                return;
+                if (AssetDatabase.LoadMainAssetAtPath(path) != null)
+                {
+                    Debug.LogWarning($"Another asset type already exists at {path}", comp);
+                    return;
+                }
+                asset = ScriptableObject.CreateInstance<DefaultCachePoseAsset>();
+                AssetDatabase.CreateAsset(asset, path);
             }
 
-            CashFile = new EP_ScriptableObject<PCGCashAsset>("Cash", editor);
-            CashAddress = new EP_String("Address", editor);
-            CashAddress.SetValue(ProjectSetting.FindAddres(ProjectSettingAsset.IdentityAsset.PCG).Path + "/TerrainCash.asset");
+            // Updating in place keeps existing references to the asset
+            Undo.RecordObject(asset, "Update Cache Pose Asset");
+            Fill(asset, comp, data);
+            EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssets();
+            EditorGUIUtility.PingObject(asset);
         }
 
-        public void OnRender()
+        // Assets/Scenes/Level1.unity -> Assets/Scenes/Level1
+        private static string GetSceneAssetFolder(Component owner)
         {
-            if (CashFile.isvalid)
+            string scenePath = owner.gameObject.scene.path;
+            if (string.IsNullOrEmpty(scenePath))
             {
-                CashFile.Render();
-                if (GUILayout.Button("UpdateCash"))
-                {
-                    PCGCashAsset Temporery = CashFile.GetValue();
-                    TerrainData Data = OwnerTerrain.terrainData;
-                    TreeInstance[] trees = OwnerTerrain.terrainData.treeInstances;
-                    PCGData[] CashTarget = new PCGData[trees.Length];
-                    int[] treeCountsType = new int[Data.treePrototypes.Length];
-                    foreach (TreeInstance tree in trees)
-                    {
-                        if (tree.prototypeIndex >= 0 && tree.prototypeIndex < treeCountsType.Length)
-                        {
-                            treeCountsType[tree.prototypeIndex]++;
-                        }
-                    }
-                    for (int i = 0; i < trees.Length; i++)
-                    {
-                        PCGData TargetData = new PCGData(trees[i].prototypeIndex, treeCountsType[trees[i].prototypeIndex], i);
-                        TargetData.Position = Vector3.Scale(trees[i].position, OwnerTerrain.terrainData.size) + OwnerTerrain.transform.position;
-                        TargetData.Rotation = new Vector3(0, trees[i].rotation, 0);
-                        TargetData.Scale = new Vector3(trees[i].widthScale, trees[i].heightScale, trees[i].widthScale);
-                        CashTarget[i] = TargetData;
-                    }
-                    ((IPCGCashAsset)Temporery).SetData(CashTarget);
-                    EditorUtility.SetDirty(Temporery);
-                    AssetDatabase.SaveAssets();
-                    AssetDatabase.Refresh();
-                }
+                EditorUtility.DisplayDialog("Cache Pose",
+                    "Select an object in a saved scene (not an unsaved scene or a prefab).", "OK");
+                return null;
             }
-            else
-            {
-                CashAddress.Render();
-                EditorGUILayout.BeginHorizontal();
-                CashFile.Render();
-                if (GUILayout.Button("CreateCash"))
-                {
-                    string directoryfile = Path.GetDirectoryName(CashAddress.GetValue());
-                    PCGResourceConfig ResurcePack = RM_Create.ScriptableObj<PCGResourceConfig>(directoryfile + "/TerrainResource.asset");
-                    PCGCashAsset Temporery = RM_Create.ScriptableObj<PCGCashAsset>(CashAddress.GetValue());
-                    TerrainData Data = OwnerTerrain.terrainData;
-                    PCGSource[] TerrainSource = new PCGSource[Data.treePrototypes.Length];
-                    TreeInstance[] trees = OwnerTerrain.terrainData.treeInstances;
-                    PCGData[] CashTarget = new PCGData[trees.Length];
-                    int[] treeCountsType = new int[Data.treePrototypes.Length];
-                    foreach (TreeInstance tree in trees)
-                    {
-                        if (tree.prototypeIndex >= 0 && tree.prototypeIndex < treeCountsType.Length)
-                        {
-                            treeCountsType[tree.prototypeIndex]++;
-                        }
-                    }
-                    for (int k = 0; k < Data.treePrototypes.Length; k++)
-                    {
-                        TerrainSource[k].Prefab = Data.treePrototypes[0].prefab;
-                        TerrainSource[k].Layer = PCGSourceLayer.Background;
-                        TerrainSource[k].LoadPriority = PCGSourceLoadOrder.High;
-                        TerrainSource[k].Label = "Terrain";
-                        TerrainSource[k].Count = treeCountsType[k];
-                    }
-                    for (int i = 0; i < trees.Length; i++)
-                    {
-                        PCGData TargetData = new PCGData(trees[i].prototypeIndex, treeCountsType[trees[i].prototypeIndex], i);
-                        TargetData.Position = Vector3.Scale(trees[i].position, OwnerTerrain.terrainData.size) + OwnerTerrain.transform.position;
-                        TargetData.Rotation = new Vector3(0, trees[i].rotation, 0);
-                        TargetData.Scale = new Vector3(trees[i].widthScale, trees[i].heightScale, trees[i].widthScale);
-                        CashTarget[i] = TargetData;
-                    }
-                    ((IPCGCashAsset)Temporery).SetData(CashTarget);
-                    ((IPCGResource)ResurcePack).SetData(TerrainSource);
-                    EditorUtility.SetDirty(Temporery);
-                    EditorUtility.SetDirty(ResurcePack);
-                    AssetDatabase.SaveAssets();
-                    AssetDatabase.Refresh();
-                }
-                EditorGUILayout.EndHorizontal();
-                EditorGUILayout.LabelField("After Create Cash Automaticly Create Resurce");
-            }
+
+            string parent = Path.GetDirectoryName(scenePath).Replace('\\', '/');
+            string name = Path.GetFileNameWithoutExtension(scenePath);
+            string folder = $"{parent}/{name}";
+
+            return folder;
         }
 
+        private static void Fill(CachePoseAsset asset, Component comp, TerrainData data)
+        {
+            TreeInstance[] trees = data.treeInstances;
+            Vector3 origin = comp.transform.position;
+            TreePrototype[] prototypes = data.treePrototypes;
+
+            for (int i = 0; i < trees.Length; i++)
+            {
+                var tree = trees[i];
+                CachePose NewPose = new CachePose();
+                NewPose.pose = new Pose(Vector3.Scale(tree.position, data.size) + origin, Quaternion.Euler(0f, tree.rotation * Mathf.Rad2Deg, 0f));
+                NewPose.name = prototypes[tree.prototypeIndex].prefab.name + "_" + i;
+                NewPose.tag = "Untagged";
+                NewPose.active = true;
+                NewPose.scale = new Vector3(tree.widthScale, tree.heightScale, 1);
+                asset.AddPose(NewPose);
+            }
+        }
     }
-
 }
