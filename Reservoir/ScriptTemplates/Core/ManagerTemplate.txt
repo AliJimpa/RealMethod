@@ -4,7 +4,6 @@ using RealMethod;
 public class #SCRIPTNAME# : MonoBehaviour, IGameManager
 {
     // Implement IGameManage Interface
-    MonoBehaviour IGameManager.GetManagerClass() => this;
     void IGameManager.InitiateManager(Scope owner)
     {
         // Called Just Once Befor any Awake called
