@@ -13,5 +13,23 @@ namespace RealMethod
                 return;
             }
         }
+
+        protected override void EnsureAssetPermission()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (HasCloneName())
+            {
+                Debug.LogError($"[{name}] DefaultGameConfig cannot clone at runtime. NewAsset has been removed!");
+                DestroyImmediate(this);
+            }
+#endif
+        }
+
+#if UNITY_EDITOR
+        protected override string GetInspectorInfo()
+        {
+            return "Empty";
+        }
+#endif
     }
 }

@@ -278,6 +278,7 @@ namespace RealMethod
             else
             {
                 Config = ScriptableObject.CreateInstance<DefaultGameConfig>();
+                Config.name = nameof(DefaultGameConfig);
             }
 
             // Initiate GamePrefab & Managers
