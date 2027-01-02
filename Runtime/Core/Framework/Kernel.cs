@@ -22,24 +22,12 @@ namespace RealMethod
     /// </summary>
     public abstract class Kernel : MonoBehaviour
     {
-        private static GameSubsystem.ShareData _rpository;
         private static ServiceLocator _serviceLocator;
         private static DependencyInjection _dependencyInjection;
         private static EventBus _eventBus;
 
 
         // GameModules
-        private static GameSubsystem.ShareData Repo
-        {
-            get
-            {
-                if (_rpository == null)
-                {
-                    _rpository = new GameSubsystem.ShareData(10);
-                }
-                return _rpository;
-            }
-        }
         protected static ServiceLocator Services
         {
             get
@@ -47,7 +35,7 @@ namespace RealMethod
                 if (_serviceLocator == null)
                 {
                     _serviceLocator = new ServiceLocator();
-                    ((IBootstrap)_serviceLocator).Setup(Repo);
+                    _serviceLocator.Setup();
                 }
                 return _serviceLocator;
             }
@@ -59,7 +47,7 @@ namespace RealMethod
                 if (_dependencyInjection == null)
                 {
                     _dependencyInjection = new DependencyInjection();
-                    ((IBootstrap)_dependencyInjection).Setup(Repo);
+                    _dependencyInjection.Setup();
                 }
                 return _dependencyInjection;
             }
@@ -71,7 +59,7 @@ namespace RealMethod
                 if (_eventBus == null)
                 {
                     _eventBus = new EventBus();
-                    ((IBootstrap)_eventBus).Setup(Repo);
+                    _eventBus.Setup();
                 }
                 return _eventBus;
             }
@@ -94,12 +82,7 @@ namespace RealMethod
                 ((IDisposable)_eventBus).Dispose();
                 _eventBus = null;
             }
-            if (_rpository != null)
-            {
-                ((IDisposable)_rpository).Dispose();
-                _rpository = null;
-            }
-
+            GameSubsystem.ClearSharedData();
         }
 
 
@@ -107,7 +90,7 @@ namespace RealMethod
 #if UNITY_EDITOR
         public virtual IInspectorInfo[] GetAllInfo()
         {
-            return new IInspectorInfo[4] { _rpository, Services, DInjection, EventBus };
+            return new IInspectorInfo[4] { GameSubsystem.SharedInfo, Services, DInjection, EventBus };
         }
 #endif
     }

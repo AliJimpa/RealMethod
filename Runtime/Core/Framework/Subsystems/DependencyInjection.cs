@@ -8,7 +8,7 @@ namespace RealMethod
 {
     public sealed class DependencyInjection : GameSubsystem
     {
-        private readonly object _lock = new();
+        private object _lock => Data.SyncRoot;
         private Dictionary<Type, WeakReference<object>> bindings => Data.Repository;
 
 
@@ -119,14 +119,16 @@ namespace RealMethod
         private object Resolve(Type type)
         {
             // If already registered, return directly
-            if (bindings != null)
+            lock (_lock)
             {
-                if (bindings.TryGetValue(type, out var weak))
+                if (bindings != null)
                 {
-                    if (weak.TryGetTarget(out object existing))
-                        return existing;
+                    if (bindings.TryGetValue(type, out var weak))
+                    {
+                        if (weak.TryGetTarget(out object existing))
+                            return existing;
+                    }
                 }
-
             }
 
             Debug.LogError($"Cannot resolve type {type.Name}: no registered instance or injectable constructor.");

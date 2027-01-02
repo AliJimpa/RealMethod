@@ -6,7 +6,7 @@ namespace RealMethod
 {
     public sealed class EventBus : GameSubsystem
     {
-        private readonly object _lock = new();
+        private object _lock => Data.SyncRoot;
         private Dictionary<Type, List<Delegate>> _subscribers => Data.Events;
 
 
@@ -27,39 +27,49 @@ namespace RealMethod
         {
             var type = typeof(T);
 
-            if (!_subscribers.TryGetValue(type, out var listeners))
+            lock (_lock)
             {
-                listeners = new List<Delegate>();
-                _subscribers[type] = listeners;
-            }
+                if (!_subscribers.TryGetValue(type, out var listeners))
+                {
+                    listeners = new List<Delegate>();
+                    _subscribers[type] = listeners;
+                }
 
-            if (!listeners.Contains(listener))
-            {
-                listeners.Add(listener);
+                if (!listeners.Contains(listener))
+                {
+                    listeners.Add(listener);
+                }
             }
         }
         public void Unsubscribe<T>(Action<T> listener)
         {
             var type = typeof(T);
 
-            if (!_subscribers.TryGetValue(type, out var listeners))
-                return;
-
-            listeners.Remove(listener);
-
-            if (listeners.Count == 0)
+            lock (_lock)
             {
-                _subscribers.Remove(type);
+                if (!_subscribers.TryGetValue(type, out var listeners))
+                    return;
+
+                listeners.Remove(listener);
+
+                if (listeners.Count == 0)
+                {
+                    _subscribers.Remove(type);
+                }
             }
         }
         public void Publish<T>(T eventData)
         {
             var type = typeof(T);
+            Delegate[] listenersCopy;
 
-            if (!_subscribers.TryGetValue(type, out var listeners))
-                return;
+            lock (_lock)
+            {
+                if (!_subscribers.TryGetValue(type, out var listeners))
+                    return;
 
-            var listenersCopy = listeners.ToArray();
+                listenersCopy = listeners.ToArray();
+            }
 
             foreach (var listener in listenersCopy)
             {
@@ -75,7 +85,10 @@ namespace RealMethod
         }
         public void Clear()
         {
-            _subscribers.Clear();
+            lock (_lock)
+            {
+                _subscribers.Clear();
+            }
         }
 
 

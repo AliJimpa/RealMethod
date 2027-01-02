@@ -3,15 +3,11 @@ using System.Collections.Generic;
 
 namespace RealMethod
 {
-    public interface IBootstrap
-    {
-        void Setup(GameSubsystem.ShareData data);
-    }
-
-    public abstract class GameSubsystem : IInspectorInfo, IDisposable, IBootstrap
+    public abstract class GameSubsystem : IInspectorInfo, IDisposable
     {
         public sealed class ShareData : IInspectorInfo, IDisposable
         {
+            public object SyncRoot { get; } = new();
             public Dictionary<Type, WeakReference<object>> Repository { get; }
             public Dictionary<Type, List<Delegate>> Events { get; }
 
@@ -25,8 +21,11 @@ namespace RealMethod
             // Implement IDisposable Interface
             void IDisposable.Dispose()
             {
-                Repository.Clear();
-                Events.Clear();
+                lock (SyncRoot)
+                {
+                    Repository.Clear();
+                    Events.Clear();
+                }
             }
 
 #if UNITY_EDITOR
@@ -36,20 +35,49 @@ namespace RealMethod
             }
 #endif
         }
-        protected ShareData Data { get; private set; }
 
-
-        // Implement IBootstrap Interface
-        void IBootstrap.Setup(ShareData data)
+        private static readonly object _dataLock = new();
+        private static ShareData _sharedData;
+        protected static ShareData Data
         {
-            Data = data;
+            get
+            {
+                if (_sharedData == null)
+                {
+                    lock (_dataLock)
+                    {
+                        _sharedData ??= new ShareData(10);
+                    }
+                }
+                return _sharedData;
+            }
+        }
+
+        internal static void ClearSharedData()
+        {
+            lock (_dataLock)
+            {
+                if (_sharedData != null)
+                {
+                    ((IDisposable)_sharedData).Dispose();
+                    _sharedData = null;
+                }
+            }
+        }
+
+#if UNITY_EDITOR
+        internal static IInspectorInfo SharedInfo => _sharedData;
+#endif
+
+
+        internal void Setup()
+        {
             OnBegin();
         }
         // Implement IDisposable Interface
         void IDisposable.Dispose()
         {
             OnEnd();
-            Data = null;
         }
 
         protected abstract void OnBegin();

@@ -10,7 +10,7 @@ namespace RealMethod
     /// </summary>
     public sealed class ServiceLocator : GameSubsystem
     {
-        private readonly object _lock = new();
+        private object _lock => Data.SyncRoot;
         private Dictionary<Type, WeakReference<object>> _services => Data.Repository;
 
         // GameSubsystem Methods
@@ -27,8 +27,7 @@ namespace RealMethod
         /// T must implement IService so we know this is a service.
         /// Stored internally as WeakReference&lt;object&gt;.
         /// </summary>
-        public void Register<T>(T service, bool overwrite = false)
-            where T : class
+        public void Register<T>(T service, bool overwrite = false) where T : class
         {
             Register(service, typeof(T), overwrite);
         }
@@ -199,10 +198,6 @@ namespace RealMethod
         {
             lock (_lock)
             {
-                foreach (var item in _services)
-                {
-                    Unregister(item.Key);
-                }
                 _services.Clear();
             }
         }
