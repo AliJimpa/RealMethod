@@ -99,7 +99,7 @@ namespace RealMethod
         [SerializeField, Tooltip("Zero means infinit")]
         private int _capacity = 0;
         public int Capacity => _capacity;
-        public bool IsEnoughCapacity => _capacity > 0 ? Items.Count < _capacity : true;
+        public bool IsEnoughCapacity => _capacity > 0 ? Count < _capacity : true;
         [SerializeField]
         private BehaviorType Behavior;
         [SerializeField]
@@ -112,7 +112,7 @@ namespace RealMethod
 
         // Private Variable
         private NameTable<InventoryItemProperty> Items;
-        public int Count => Items.IsValid ? Items.Count : 0;
+        public int Count => Items != null && Items.IsValid ? Items.Count : 0;
         protected IInventoryStorage inventoryStorage { get; private set; }
 
 
