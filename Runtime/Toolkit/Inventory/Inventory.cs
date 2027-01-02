@@ -303,7 +303,7 @@ namespace RealMethod
                             if (Items.Remove(item.SelfName))
                             {
                                 inventoryStorage.DestroyItem(item);
-                                MessageBehavior(ItemState.Delete, null, 0);
+                                MessageBehavior(ItemState.Delete, item, 0);
                             }
                             else
                             {
@@ -339,7 +339,7 @@ namespace RealMethod
                 if (Result)
                 {
                     inventoryStorage.DestroyItem(item);
-                    MessageBehavior(ItemState.Delete, null, 0);
+                    MessageBehavior(ItemState.Delete, item, 0);
                 }
                 return Result;
             }

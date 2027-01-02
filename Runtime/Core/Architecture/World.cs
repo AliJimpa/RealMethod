@@ -309,7 +309,7 @@ namespace RealMethod
             if (starters.Length > 0)
             {
                 int index = Random.Range(0, starters.Length);
-                if (!starters[index].CanStartHere())
+                if (!starters[index].CanStartHere() && starters[index].TryStartHere())
                 {
                     return starters[index].transform;
                 }

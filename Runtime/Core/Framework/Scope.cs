@@ -111,7 +111,7 @@ namespace RealMethod
         {
             result = null;
 
-            if (IsScopeLive())
+            if (!IsScopeLive())
                 return false;
 
             if (_gameModules == null)
@@ -204,17 +204,9 @@ namespace RealMethod
         }
         public void ClearModules()
         {
-            for (int i = 0; i < _gameModules.Count; i++)
+            for (int i = _gameModules.Count - 1; i >= 0; i--)
             {
-                var interfaces = _gameModules[i].GetType().GetInterfaces();
-                foreach (var interf in interfaces)
-                {
-                    // Only interfaces derived from Interface
-                    if (typeof(IService).IsAssignableFrom(interf))
-                    {
-                        Services.Unregister(interf);
-                    }
-                }
+                UnregisterInterface<IService>(_gameModules[i]);
                 ((IDisposable)_gameModules[i]).Dispose();
                 _gameModules.RemoveAt(i);
             }
@@ -280,17 +272,9 @@ namespace RealMethod
             }
             IsScopeOpened = false;
 
-            for (int i = 0; i < _gameModules.Count; i++)
+            for (int i = _gameModules.Count - 1; i >= 0; i--)
             {
-                var interfaces = _gameModules[i].GetType().GetInterfaces();
-                foreach (var interf in interfaces)
-                {
-                    // Only interfaces derived from Interface
-                    if (typeof(IService).IsAssignableFrom(interf))
-                    {
-                        Services.Unregister(interf);
-                    }
-                }
+                UnregisterInterface<IService>(_gameModules[i]);
                 ((IDisposable)_gameModules[i]).Dispose();
                 _gameModules.RemoveAt(i);
             }

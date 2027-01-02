@@ -472,7 +472,7 @@ namespace RealMethod
         /// <param name="listener">The listener to remove.</param>
         public static void Unsubscribe<T>(Action<T> listener) where T : IEvent
         {
-            EventBus.Subscribe(listener);
+            EventBus.Unsubscribe(listener);
         }
         /// <summary>
         /// Requests a scene load by build index .
@@ -1142,6 +1142,7 @@ namespace RealMethod
                     if (task != null)
                         task.Deactive(Instance);
                     DrawTasks.RemoveAt(i);
+                    i--;
                     continue;
                 }
 
@@ -1163,6 +1164,7 @@ namespace RealMethod
                     if (task != null)
                         task.Deactive(Instance);
                     DrawTasks.RemoveAt(i);
+                    i--;
                     continue;
                 }
 

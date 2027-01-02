@@ -437,6 +437,8 @@ namespace RealMethod
             }
 
 
+            float totalScenes = WS.Count + 1;
+
             //load Persistance Levels
             AsyncOperation Load_opertation = SceneManager.LoadSceneAsync(WS.Persistent, LoadSceneMode.Single);
             if (Load_opertation == null)
@@ -448,9 +450,7 @@ namespace RealMethod
             }
             while (!Load_opertation.isDone)
             {
-                OnSceneLoadingProcess?.Invoke(RemapClamped(Load_opertation.progress, 0, 1, 0, 1 / WS.Count + 1));
-                OnSceneLoading?.Invoke(false);
-                IsLoading = false;
+                OnSceneLoadingProcess?.Invoke(RemapClamped(Load_opertation.progress, 0f, 1f, 0f, 1f / totalScenes));
                 yield return null;
             }
 
@@ -465,9 +465,11 @@ namespace RealMethod
                     IsLoading = false;
                     yield break;
                 }
+                float startProgress = (i + 1f) / totalScenes;
+                float endProgress = (i + 2f) / totalScenes;
                 while (!Additive_Load_opertation.isDone)
                 {
-                    OnSceneLoadingProcess?.Invoke(RemapClamped(Load_opertation.progress, 0, 1, 0, 1 / WS.Count + 1 - (i + 1)));
+                    OnSceneLoadingProcess?.Invoke(RemapClamped(Additive_Load_opertation.progress, 0f, 1f, startProgress, endProgress));
                     yield return null;
                 }
             }

@@ -279,7 +279,7 @@ namespace RealMethod
                     case SaveFileStructure.MultiFile:
                         foreach (var file in files)
                         {
-                            Save(file);
+                            Load(file);
                         }
                         break;
                     case SaveFileStructure.MergedFile:
@@ -344,7 +344,7 @@ namespace RealMethod
         }
         protected virtual bool Validate(IFile file)
         {
-            if (file == null && file.Self != null)
+            if (file == null || file.Self == null)
             {
                 Debug.LogError("File Does not valid");
                 return false;

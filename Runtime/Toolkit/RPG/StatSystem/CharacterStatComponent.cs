@@ -20,7 +20,7 @@ namespace RealMethod
         // Unity Methods
         private void Awake()
         {
-            Profile = Instantiate(Profile);
+            Profile = Instantiate(profile);
             if (DefaultBuff != null)
             {
                 foreach (var buff in DefaultBuff)
