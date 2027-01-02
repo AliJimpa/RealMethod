@@ -1,11 +1,10 @@
 using System;
-using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using UnityEngine;
 
 namespace RealMethod.Editor
 {
-
     public class ConfigAssetsRule : CompileRule
     {
         // CompileRule Methods
@@ -17,79 +16,59 @@ namespace RealMethod.Editor
         }
         public override bool CanCheck(RuleExecutionMode mode, Type type)
         {
-            if (mode == RuleExecutionMode.EditorStartup)
-            {
-                return type.IsSubclassOf(typeof(ConfigAsset));
-            }
-            else
-            {
-                return false;
-            }
+            return mode == RuleExecutionMode.EditorStartup && type.IsSubclassOf(typeof(ConfigAsset));
         }
         public override void OnCheck(Type type)
         {
-            // 🔹 Check fields
-            var badFields = type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-                .Where(f => !f.IsInitOnly && !f.IsLiteral && !f.IsDefined(typeof(SerializeField), false))
-                .ToList();
-
-            foreach (var f in badFields)
+            // Check fields
+            var fields = type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            foreach (var field in fields)
             {
-                Debug.LogError($"❌ '{type.Name}' has non-readonly field '{f.Name}' — only readonly fields allowed in Config-derived classes.");
+                if (!field.IsInitOnly && !field.IsLiteral && !field.IsDefined(typeof(SerializeField), false))
+                {
+                    Debug.LogError($"'{type.Name}' has non-readonly field '{field.Name}' — only readonly or [SerializeField] fields are allowed in ConfigAsset-derived classes.");
+                }
             }
 
-            // 🔹 Check methods
-            var badMethods = type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
-            .Where(m => !m.IsSpecialName && !m.IsConstructor)
-            .Where(m => ViolatesPureMethodRules(m))
-            .ToList();
-
-            foreach (var m in badMethods)
+            // Check methods
+            var methods = type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+            foreach (var method in methods)
             {
-                Debug.LogError($"❌ '{type.Name}' public method '{m.Name}' modifies state — only pure getter/return methods are allowed in Config-derived classes.");
+                if (method.IsSpecialName || method.IsConstructor)
+                    continue;
+
+                if (ViolatesPureMethodRules(method))
+                {
+                    Debug.LogError($"'{type.Name}' public method '{method.Name}' modifies state — only pure getter/return methods are allowed in ConfigAsset-derived classes.");
+                }
             }
         }
 
 
         // Functions
-        private bool ViolatesPureMethodRules(MethodInfo method)
+        private static bool ViolatesPureMethodRules(MethodInfo method)
         {
-            try
+            var body = method.GetMethodBody();
+            var il = body?.GetILAsByteArray();
+            if (il == null)
+                return false;
+
+            foreach (var (op, operandOffset) in ILInstructionReader.Read(il))
             {
-                var body = method.GetMethodBody();
-                if (body == null)
-                    return false;
+                // Store field (stfld or stsfld)
+                if (op == OpCodes.Stfld || op == OpCodes.Stsfld)
+                    return true;
 
-                var il = body.GetILAsByteArray();
-                if (il == null)
-                    return false;
-
-                // Look for IL opcodes that store data or call setters
-                for (int i = 0; i < il.Length - 1; i++)
+                // Call or callvirt invoking a property setter
+                if (op == OpCodes.Call || op == OpCodes.Callvirt)
                 {
-                    byte b = il[i];
-                    byte next = il[i + 1];
-
-                    // Store field (stfld or stsfld)
-                    if (b == 0x7D || b == 0x80)
+                    var target = ILInstructionReader.ResolveMethod(method, il, operandOffset);
+                    if (target != null && target.Name.StartsWith("set_", StringComparison.Ordinal))
                         return true;
-
-                    // Callvirt / call that might be setter
-                    if (b == 0x28)
-                    {
-                        var tokens = method.Module.ResolveMethod(BitConverter.ToInt32(il, i + 1));
-                        if (tokens.Name.StartsWith("set_", StringComparison.Ordinal))
-                            return true;
-                    }
                 }
-            }
-            catch
-            {
-                // Ignore methods that can't be inspected
             }
 
             return false;
         }
-
     }
 }

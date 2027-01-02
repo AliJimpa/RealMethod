@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace RealMethod.Editor
@@ -9,32 +10,17 @@ namespace RealMethod.Editor
         // CompileRule Methods
         protected override void Initilized()
         {
-
         }
         public override void OnStartCheck(RuleExecutionMode mode)
         {
         }
         public override bool CanCheck(RuleExecutionMode mode, Type type)
         {
-            if (mode == RuleExecutionMode.AfterCompilation)
-            {
-                return type.IsSubclassOf(typeof(GameModule));
-            }
-            else
-            {
-                return false;
-            }
+            return mode == RuleExecutionMode.AfterCompilation && type.IsSubclassOf(typeof(GameModule));
         }
         public override void OnCheck(Type type)
         {
-            // Check if class is static
-            if (type.IsAbstract && type.IsSealed)
-            {
-                Debug.LogError($"{typeof(GameModule).Name} class '{type.FullName}' cannot be static.");
-                return;
-            }
-
-            // Check for static methods
+            // Check for static methods (ignore compiler-generated helpers)
             var methods = type.GetMethods(
                 BindingFlags.Public |
                 BindingFlags.NonPublic |
@@ -44,10 +30,10 @@ namespace RealMethod.Editor
 
             foreach (var method in methods)
             {
-                if (method.IsStatic)
-                {
-                    Debug.LogError($"Module '{type.FullName}' contains static method '{method.Name}'. Static methods are not allowed in module classes.");
-                }
+                if (method.IsDefined(typeof(CompilerGeneratedAttribute), false))
+                    continue;
+
+                Debug.LogError($"Module '{type.FullName}' contains static method '{method.Name}'. Static methods are not allowed in GameModule classes.");
             }
         }
     }

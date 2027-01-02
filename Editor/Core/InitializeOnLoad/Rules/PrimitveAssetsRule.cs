@@ -1,42 +1,31 @@
 using System;
-using UnityEngine;
 using UnityEditor;
+using UnityEngine;
 
 namespace RealMethod.Editor
 {
     public class PrimitveAssetsRule : CompileRule
     {
-        private PrimitiveAsset[] assets = null;
-
         protected override void Initilized()
         {
-            assets = Resources.FindObjectsOfTypeAll<PrimitiveAsset>();
         }
         public override void OnStartCheck(RuleExecutionMode mode)
         {
-            if ((int)mode < 2)
+            if (!TryToPlayModeState(mode, out var playModeState))
                 return;
 
-            PlayModeStateChange CurrentMode = (PlayModeStateChange)((int)mode - 2);
+            var assets = Resources.FindObjectsOfTypeAll<PrimitiveAsset>();
             foreach (var asset in assets)
             {
-                if (mode == RuleExecutionMode.EnteredPlayMode)
-                {
-                    if (asset is not DataAsset)
-                        asset.SendMessage(FunctionNames.AssetPermission, SendMessageOptions.RequireReceiver);
+                if (asset == null)
+                    continue;
 
-                    // if (AssetDatabase.Contains(asset))
-                    // {
-                    //     if (asset is FileAsset)
-                    //     {
-                    //         Debug.LogWarning($"InstanceAsset '{asset.name}' is used directly in Play Mode. " +
-                    //         $"A runtime instanceAsset should be used instead.Create() at runtime",
-                    //         asset);
-                    //     }
-                    // }
+                if (mode == RuleExecutionMode.EnteredPlayMode && asset is not DataAsset)
+                {
+                    asset.SendMessage(FunctionNames.AssetPermission, SendMessageOptions.RequireReceiver);
                 }
 
-                if (asset.AutoReset(CurrentMode))
+                if (asset.AutoReset(playModeState))
                 {
                     asset.SendMessage(FunctionNames.Reset, SendMessageOptions.RequireReceiver);
                 }
@@ -48,8 +37,28 @@ namespace RealMethod.Editor
         }
         public override void OnCheck(Type type)
         {
-
         }
 
+        private static bool TryToPlayModeState(RuleExecutionMode mode, out PlayModeStateChange state)
+        {
+            switch (mode)
+            {
+                case RuleExecutionMode.EnteredEditMode:
+                    state = PlayModeStateChange.EnteredEditMode;
+                    return true;
+                case RuleExecutionMode.ExitingEditMode:
+                    state = PlayModeStateChange.ExitingEditMode;
+                    return true;
+                case RuleExecutionMode.EnteredPlayMode:
+                    state = PlayModeStateChange.EnteredPlayMode;
+                    return true;
+                case RuleExecutionMode.ExitingPlayMode:
+                    state = PlayModeStateChange.ExitingPlayMode;
+                    return true;
+                default:
+                    state = default;
+                    return false;
+            }
+        }
     }
 }

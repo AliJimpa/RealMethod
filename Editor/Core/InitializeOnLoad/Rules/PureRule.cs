@@ -1,145 +1,84 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
+using System.Reflection.Emit;
 using UnityEngine;
 
 namespace RealMethod.Editor
 {
     public class PureRule : CompileRule
     {
-        // CompileRule MEthods
+        // CompileRule Methods
         protected override void Initilized()
         {
-            throw new NotImplementedException();
         }
         public override void OnStartCheck(RuleExecutionMode mode)
         {
         }
         public override bool CanCheck(RuleExecutionMode mode, Type type)
         {
-            if (mode == RuleExecutionMode.AfterCompilation)
-            {
-                return true;
-            }
-            else
-            {
-                return false;
-            }
+            return mode == RuleExecutionMode.AfterCompilation;
         }
         public override void OnCheck(Type type)
         {
-            foreach (var method in type.GetMethods(
-                    BindingFlags.Public |
-                    BindingFlags.NonPublic |
-                    BindingFlags.Instance |
-                    BindingFlags.Static |
-                    BindingFlags.DeclaredOnly))
+            var methods = type.GetMethods(
+                BindingFlags.Public |
+                BindingFlags.NonPublic |
+                BindingFlags.Instance |
+                BindingFlags.Static |
+                BindingFlags.DeclaredOnly);
+
+            foreach (var method in methods)
             {
-                // Ignore methods without PureAttribute
                 if (!method.IsDefined(typeof(PureAttribute), false))
                     continue;
 
-                // Check the calls inside the method
-                if (!IsMethodPure(method))
+                var visited = new HashSet<MethodInfo>();
+                if (!IsMethodPure(method, visited))
                 {
                     Debug.LogError(
-                        $"PURE METHOD VIOLATION in {type.FullName}.{method.Name}():\n" +
-                        $"→ This method is marked [Pure] but calls an impure method!"
-                    );
+                        $"PURE METHOD VIOLATION in {type.FullName}.{method.Name}(): " +
+                        "This method is marked [Pure] but mutates state or calls an impure method.");
                 }
             }
         }
 
 
-        private bool IsMethodPure(MethodInfo method)
+        private static bool IsMethodPure(MethodInfo method, HashSet<MethodInfo> visited)
         {
-            var body = method.GetMethodBody();
-            if (body == null)
+            if (method == null || !visited.Add(method))
                 return true;
 
-            var il = body.GetILAsByteArray();
-            int pos = 0;
-
-            while (pos < il.Length)
-            {
-                byte op = il[pos];
-
-                // CALL or CALLVIRT opcodes
-                if (op == 0x28 || op == 0x6F)
-                {
-                    int metadataToken = BitConverter.ToInt32(il, pos + 1);
-                    var called = method.Module.ResolveMethod(metadataToken) as MethodInfo;
-
-                    if (called != null)
-                    {
-                        // If called method is not marked [Pure] → error
-                        if (!called.IsDefined(typeof(PureAttribute), false))
-                            return false;
-                    }
-                }
-
-                pos++;
-            }
-
-            return true;
-        }
-        private bool IsPure(MethodInfo method)
-        {
-            // 1. Explicitly marked as pure
-            if (method.GetCustomAttribute<PureAttribute>() != null)
-                return true;
-
-            // 2. Implicit analysis
-            return IsMethodImplicitlyPure(method);
-        }
-        private bool IsMethodImplicitlyPure(MethodInfo method)
-        {
-            // Any setter = NOT pure
-            if (method.IsSpecialName && method.Name.StartsWith("set_"))
+            if (method.IsSpecialName && method.Name.StartsWith("set_", StringComparison.Ordinal))
                 return false;
 
-            // Inspect instructions (Cecil would be ideal, but unavailable at runtime)
-            // Simple heuristic: if method writes to fields, it's impure
             var body = method.GetMethodBody();
-            if (body == null)
-                return true; // e.g., extern methods are assumed pure
+            var il = body?.GetILAsByteArray();
+            if (il == null)
+                return true; // extern / abstract methods cannot be inspected
 
-            var il = body.GetILAsByteArray();
-
-            // Look for IL opcodes that indicate mutation
-            // stfld     = write to field
-            // stsfld    = write to static field
-            // call/set  = property setter
-            // callvirt  = method call (we check purity recursively)
-
-            for (int i = 0; i < il.Length; i++)
+            foreach (var (op, operandOffset) in ILInstructionReader.Read(il))
             {
-                byte code = il[i];
-
-                // stfld or stsfld (field writes)
-                if (code == 0x7D || code == 0x80)
+                // Field mutations (stfld or stsfld)
+                if (op == OpCodes.Stfld || op == OpCodes.Stsfld)
                     return false;
 
-                // call / callvirt: check called method purity
-                if (code == 0x28 || code == 0x6F)
+                // Method calls (call or callvirt)
+                if (op == OpCodes.Call || op == OpCodes.Callvirt)
                 {
-                    // Read metadata token
-                    int token = BitConverter.ToInt32(il, i + 1);
-                    var calledMethod = method.Module.ResolveMethod(token) as MethodInfo;
-
+                    var calledMethod = ILInstructionReader.ResolveMethod(method, il, operandOffset) as MethodInfo;
                     if (calledMethod == null)
                         continue;
 
-                    // If called method is not pure => this method is impure
-                    if (!IsPure(calledMethod))
+                    if (calledMethod.IsDefined(typeof(PureAttribute), false))
+                        continue;
+
+                    if (!IsMethodPure(calledMethod, visited))
                         return false;
                 }
             }
 
             return true;
         }
-
-
-
-
     }
 }
